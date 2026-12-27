@@ -171,7 +171,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 2
   m_MaskInteraction: 0
   m_Sprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
   m_Color: {r: 0.13578588, g: 1, b: 0, a: 1}
@@ -228,7 +228,7 @@ GameObject:
   - component: {fileID: 6763984968691248856}
   - component: {fileID: 4177047468129290158}
   m_Layer: 0
-  m_Name: Triangle
+  m_Name: Direction
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -326,6 +326,7 @@ GameObject:
   - component: {fileID: 5874919597560026149}
   - component: {fileID: 5210988165403436064}
   - component: {fileID: 7648291022967571429}
+  - component: {fileID: 5082158043096001900}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -608,6 +609,21 @@ MonoBehaviour:
     m_Bits: 8
   progressBarRoot: {fileID: 4619973365570596998}
   progressBarFill: {fileID: 7241367324407947826}
+--- !u!114 &5082158043096001900
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6215824026091292454}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17291bc9ec4e840eb953f624cd84c976, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerInventory
+  ShowTopMostFoldoutHeaderGroup: 1
+  startingItem: {fileID: 11400000, guid: 303033de5846245489bc51836ab9e70d, type: 2}
+  startingCount: 5
 --- !u!1 &8865052803078316122
 GameObject:
   m_ObjectHideFlags: 0

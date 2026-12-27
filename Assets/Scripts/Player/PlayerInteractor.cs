@@ -18,6 +18,7 @@ public class PlayerInteractor : NetworkBehaviour
     [SerializeField] private Transform progressBarFill;
 
     private PlayerController controller;
+    private PlayerInventory inventory;
     private IInteractable target;
     private float holdTime;
     private bool waitForRelease;
@@ -25,6 +26,7 @@ public class PlayerInteractor : NetworkBehaviour
     private void Awake()
     {
         controller = GetComponent<PlayerController>();
+        inventory = GetComponent<PlayerInventory>();
     }
 
     public override void OnNetworkSpawn()
@@ -47,12 +49,11 @@ public class PlayerInteractor : NetworkBehaviour
         IInteractable newTarget = FindTarget();
         if (newTarget != target)
         {
-            // Turned to face something else: start over.
             target = newTarget;
             holdTime = 0f;
         }
 
-        bool canUse = target != null && target.CanInteract();
+        bool canUse = target != null && target.CanInteract(inventory);
 
         // Just finished an action: hide the bar until the player lets go.
         // This also hides it while the host's answer is on its way.
@@ -86,7 +87,7 @@ public class PlayerInteractor : NetworkBehaviour
 
         if (holdTime >= target.HoldDuration)
         {
-            target.RequestInteract();
+            target.RequestInteract(inventory);
             waitForRelease = true;
             holdTime = 0f;
             SetProgressBar(false, 0f);
@@ -103,12 +104,6 @@ public class PlayerInteractor : NetworkBehaviour
     private void SetProgressBar(bool visible, float progress)
     {
         progressBarRoot.SetActive(visible);
-        progressBarFill.localScale = new Vector3(Mathf.Clamp01(progress), 1f, 1f);
-    }
-
-    private void UpdateProgressBar(float progress)
-    {
-        progressBarRoot.SetActive(progress > 0f);
         progressBarFill.localScale = new Vector3(Mathf.Clamp01(progress), 1f, 1f);
     }
 

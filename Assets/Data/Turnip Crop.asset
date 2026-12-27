@@ -9,10 +9,12 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1ab9cc7c933a74a878371a6eb7a39253, type: 3}
-  m_Name: Turnip
+  m_Script: {fileID: 11500000, guid: 96fdb32198ac34d08acf4287f910a040, type: 3}
+  m_Name: Turnip Crop
   m_EditorClassIdentifier: Assembly-CSharp::CropData
   displayName: Turnip
   daysToGrow: 3
+  harvestItem: {fileID: 11400000, guid: a048234a809914ef5999f775be55bd7d, type: 2}
+  harvestAmount: 1
   growingColor: {r: 0.4, g: 0.8, b: 0.3, a: 1}
   ripeColor: {r: 0.9, g: 0.5, b: 0.2, a: 1}

@@ -104,7 +104,7 @@ GameObject:
   - component: {fileID: 4472451331668478521}
   - component: {fileID: 3758637237790581340}
   - component: {fileID: 7098668425988785273}
-  - component: {fileID: 5468911532122350578}
+  - component: {fileID: 2264823443837089595}
   m_Layer: 3
   m_Name: Farm Plot
   m_TagString: Untagged
@@ -246,8 +246,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 522298035
-  InScenePlacedSourceGlobalObjectIdHash: 0
+  GlobalObjectIdHash: 2116437434
+  InScenePlacedSourceGlobalObjectIdHash: 522298035
   GhostObject: {fileID: 0}
   HasGhost: 0
   HadBridge: 0
@@ -265,7 +265,7 @@ MonoBehaviour:
   SyncOwnerTransformWhenParented: 1
   AllowOwnerToParent: 0
   NetworkObjectBridge: {fileID: 0}
---- !u!114 &5468911532122350578
+--- !u!114 &2264823443837089595
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -274,7 +274,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 5841303155066033476}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dd73137a3028f44a38c0dec1f0925a97, type: 3}
+  m_Script: {fileID: 11500000, guid: 861fa86c0b4d74e1e9d61a3af2618d9e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FarmPlot
   ShowTopMostFoldoutHeaderGroup: 1
@@ -283,7 +283,6 @@ MonoBehaviour:
   harvestDuration: 0.5
   maxInteractDistance: 1.5
   cropDatabase: {fileID: 11400000, guid: c31558e4e1a2c41dfbb7579adfe8ba21, type: 2}
-  seedToPlant: 0
   soilRenderer: {fileID: 4472451331668478521}
   cropRenderer: {fileID: 3311903963661753609}
   untilledColor: {r: 0.45, g: 0.75, b: 0.35, a: 1}
