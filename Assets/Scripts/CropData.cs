@@ -1,0 +1,12 @@
+using UnityEngine;
+
+[CreateAssetMenu(menuName = "Farm/Crop Data")]
+public class CropData : ScriptableObject
+{
+    public string displayName = "Turnip";
+    [Min(1)] public int daysToGrow = 3;
+
+    // Placeholder visuals until there's real art.
+    public Color growingColor = new(0.4f, 0.8f, 0.3f);
+    public Color ripeColor = new(0.9f, 0.5f, 0.2f);
+}

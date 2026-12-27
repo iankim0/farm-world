@@ -1,0 +1,13 @@
+using UnityEngine;
+
+[CreateAssetMenu(menuName = "Farm/Crop Database")]
+public class CropDatabase : ScriptableObject
+{
+    [SerializeField] private CropData[] crops;
+
+    public CropData Get(int id)
+    {
+        if (id < 0 || id >= crops.Length) return null;
+        return crops[id];
+    }
+}

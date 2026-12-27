@@ -23,6 +23,7 @@ public class NetworkDebugUI : MonoBehaviour
             GUILayout.Label(nm.IsHost ? "Mode: Host" : "Mode: Client");
             GUILayout.Label($"My client ID: {nm.LocalClientId}");
             if (GUILayout.Button("Disconnect")) nm.Shutdown();
+            if (nm.IsServer && GameClock.Instance != null && GUILayout.Button("Skip to next morning")) GameClock.Instance.SkipToNextMorning();
         }
 
         GUILayout.EndArea();
