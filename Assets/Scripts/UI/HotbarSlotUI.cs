@@ -16,8 +16,8 @@ public class HotbarSlotUI : MonoBehaviour
             icon.sprite = item.icon;
             icon.color = item.iconTint;
         }
-
-        countLabel.text = item != null && count > 1 ? count.ToString() : "";
+        bool showCount = item != null && item.maxStack > 1 && count > 0;
+        countLabel.text = showCount ? count.ToString() : "";
         selectedHighlight.SetActive(selected);
     }
 }

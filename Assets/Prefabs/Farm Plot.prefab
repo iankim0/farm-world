@@ -279,6 +279,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FarmPlot
   ShowTopMostFoldoutHeaderGroup: 1
   tillDuration: 1
+  waterDuration: 0.6
   plantDuration: 0.5
   harvestDuration: 0.5
   maxInteractDistance: 1.5
@@ -287,3 +288,4 @@ MonoBehaviour:
   cropRenderer: {fileID: 3311903963661753609}
   untilledColor: {r: 0.45, g: 0.75, b: 0.35, a: 1}
   tilledColor: {r: 0.45, g: 0.3, b: 0.15, a: 1}
+  wateredColor: {r: 0.28, g: 0.18, b: 0.1, a: 1}

@@ -27,9 +27,15 @@ public class PlayerInventory : NetworkBehaviour
     // Fires on every machine when slots or the selection change. The UI listens to this.
     public event Action Changed;
 
+    [Serializable]
+    private struct StartingStack
+    {
+        public ItemData item;
+        public int count;
+    }
+
     [Header("Starting items (temporary until saving exists)")]
-    [SerializeField] private ItemData startingItem;
-    [SerializeField] private int startingCount = 5;
+    [SerializeField] private StartingStack[] startingItems;
 
     // Only the host writes the slots.
     private NetworkList<ItemStack> slots;
@@ -66,7 +72,7 @@ public class PlayerInventory : NetworkBehaviour
         if (IsServer && slots.Count == 0)
         {
             for (int i = 0; i < SlotCount; i++) slots.Add(ItemStack.Empty);
-            if (startingItem != null) TryAdd(startingItem, startingCount);
+            foreach (StartingStack s in startingItems) if (s.item != null) TryAdd(s.item, s.count);
         }
 
         if (IsOwner)

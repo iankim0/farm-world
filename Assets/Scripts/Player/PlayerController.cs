@@ -50,7 +50,7 @@ public class PlayerController : NetworkBehaviour
         transform.position = spawnPos;
 
         // Each game window follows its own player.
-        var cam = FindFirstObjectByType<CinemachineCamera>();
+        var cam = FindAnyObjectByType<CinemachineCamera>();
         if (cam != null) cam.Follow = transform;
     }
 

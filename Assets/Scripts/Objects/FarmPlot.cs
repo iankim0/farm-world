@@ -1,6 +1,7 @@
 using System;
 using Unity.Netcode;
 using UnityEngine;
+
 public enum PlotState : byte
 {
     Untilled,
@@ -8,20 +9,34 @@ public enum PlotState : byte
     Planted
 }
 
+public enum PlotAction : byte
+{
+    None,
+    Till,
+    Water,
+    Plant,
+    Harvest
+}
+
 public struct PlotData : INetworkSerializeByMemcpy, IEquatable<PlotData>
 {
     public PlotState State;
     public byte CropId;
     public byte DaysGrown;
+    public bool Watered;
 
     public bool Equals(PlotData other) =>
-        State == other.State && CropId == other.CropId && DaysGrown == other.DaysGrown;
+        State == other.State &&
+        CropId == other.CropId &&
+        DaysGrown == other.DaysGrown &&
+        Watered == other.Watered;
 }
 
 public class FarmPlot : NetworkBehaviour, IInteractable
 {
-    [Header("Timing")]
+    [Header("Hold times")]
     [SerializeField] private float tillDuration = 1f;
+    [SerializeField] private float waterDuration = 0.6f;
     [SerializeField] private float plantDuration = 0.5f;
     [SerializeField] private float harvestDuration = 0.5f;
     [SerializeField] private float maxInteractDistance = 1.5f;
@@ -34,30 +49,75 @@ public class FarmPlot : NetworkBehaviour, IInteractable
     [SerializeField] private SpriteRenderer cropRenderer;
     [SerializeField] private Color untilledColor = new(0.45f, 0.75f, 0.35f);
     [SerializeField] private Color tilledColor = new(0.45f, 0.3f, 0.15f);
+    [SerializeField] private Color wateredColor = new(0.28f, 0.18f, 0.1f);
 
     private readonly NetworkVariable<PlotData> data = new();
 
-    private CropData CurrentCrop =>
-        data.Value.State == PlotState.Planted ? cropDatabase.Get(data.Value.CropId) : null;
+    // ---------- The rules, shared by client and host ----------
 
-    private bool IsReady => CurrentCrop != null && data.Value.DaysGrown >= CurrentCrop.daysToGrow;
-
-    public float HoldDuration => data.Value.State switch
+    // Given a plot and what the player holds, what would happen?
+    private PlotAction GetAction(PlotData d, ItemData held)
     {
-        PlotState.Untilled => tillDuration,
-        PlotState.Tilled => plantDuration,
-        _ => harvestDuration
+        // Ripe crops can be picked with anything in hand.
+        if (IsReady(d)) return PlotAction.Harvest;
+
+        ToolType tool = held != null ? held.tool : ToolType.None;
+
+        switch (d.State)
+        {
+            case PlotState.Untilled:
+                return tool == ToolType.Hoe ? PlotAction.Till : PlotAction.None;
+
+            case PlotState.Tilled:
+                if (tool == ToolType.WateringCan && !d.Watered) return PlotAction.Water;
+                if (IsPlantableSeed(held)) return PlotAction.Plant;
+                return PlotAction.None;
+
+            case PlotState.Planted:
+                if (tool == ToolType.WateringCan && !d.Watered) return PlotAction.Water;
+                return PlotAction.None;
+        }
+
+        return PlotAction.None;
+    }
+
+    private float DurationFor(PlotAction action) => action switch
+    {
+        PlotAction.Till => tillDuration,
+        PlotAction.Water => waterDuration,
+        PlotAction.Plant => plantDuration,
+        PlotAction.Harvest => harvestDuration,
+        _ => 0f
     };
 
-    public bool CanInteract(PlayerInventory inventory)
+    private bool IsReady(PlotData d)
     {
-        switch (data.Value.State)
-        {
-            case PlotState.Untilled: return true;
-            case PlotState.Tilled: return IsPlantableSeed(inventory.SelectedItem);
-            default: return IsReady;
-        }
+        if (d.State != PlotState.Planted) return false;
+        CropData crop = cropDatabase.Get(d.CropId);
+        return crop != null && d.DaysGrown >= crop.daysToGrow;
     }
+
+    private static bool IsPlantableSeed(ItemData item) =>
+        item != null && item.type == ItemType.Seed && item.plantsCrop != null;
+
+    // ---------- IInteractable (runs on the player's own machine) ----------
+
+    public float GetHoldDuration(PlayerInventory inventory) =>
+        DurationFor(GetAction(data.Value, inventory.SelectedItem));
+
+    public bool CanInteract(PlayerInventory inventory) =>
+        GetAction(data.Value, inventory.SelectedItem) != PlotAction.None;
+
+    // Tell the host exactly what we meant: this action, using this slot.
+    public void RequestInteract(PlayerInventory inventory)
+    {
+        PlotAction action = GetAction(data.Value, inventory.SelectedItem);
+        if (action == PlotAction.None) return;
+
+        InteractRpc(action, (byte)inventory.SelectedSlot);
+    }
+
+    // ---------- Network lifecycle ----------
 
     public override void OnNetworkSpawn()
     {
@@ -73,53 +133,51 @@ public class FarmPlot : NetworkBehaviour, IInteractable
         GameClock.NewDayStarted -= OnNewDay;
     }
 
-    // Send what we saw AND which slot we're using, so the host knows exactly what we meant.
-    public void RequestInteract(PlayerInventory inventory)
-    {
-        InteractRpc(data.Value.State, (byte)inventory.SelectedSlot);
-    }
+    // ---------- Host only ----------
 
     [Rpc(SendTo.Server)]
-    private void InteractRpc(PlotState expectedState, byte slot, RpcParams rpcParams = default)
+    private void InteractRpc(PlotAction requestedAction, byte slot, RpcParams rpcParams = default)
     {
         PlayerInventory inventory = GetSenderInventory(rpcParams.Receive.SenderClientId);
         if (inventory == null) return;
 
-        PlotData d = data.Value;
-        if (d.State != expectedState) return;
+        ItemStack stack = inventory.GetSlot(slot);
+        ItemData held = stack.IsEmpty ? null : ItemDatabase.Instance.Get(stack.ItemId);
 
-        switch (d.State)
+        PlotData d = data.Value;
+
+        // Re-run the rules with the host's up to date data.
+        // If the answer changed since the player started holding, the request is stale.
+        if (GetAction(d, held) != requestedAction) return;
+
+        switch (requestedAction)
         {
-            case PlotState.Untilled:
+            case PlotAction.Till:
                 d.State = PlotState.Tilled;
                 break;
 
-            case PlotState.Tilled:
+            case PlotAction.Water:
+                d.Watered = true;
+                break;
+
+            case PlotAction.Plant:
             {
-                ItemStack stack = inventory.GetSlot(slot);
-                ItemData seed = stack.IsEmpty ? null : ItemDatabase.Instance.Get(stack.ItemId);
-                if (!IsPlantableSeed(seed)) return;
-
-                int cropId = cropDatabase.IndexOf(seed.plantsCrop);
+                int cropId = cropDatabase.IndexOf(held.plantsCrop);
                 if (cropId < 0) return;
-
-                // Take the seed first; only plant if that worked.
                 if (!inventory.TryRemoveFromSlot(slot, 1)) return;
 
                 d.State = PlotState.Planted;
                 d.CropId = (byte)cropId;
                 d.DaysGrown = 0;
+                // Watered stays as it was: planting into wet soil counts.
                 break;
             }
 
-            case PlotState.Planted:
+            case PlotAction.Harvest:
             {
-                if (!IsReady) return;
-
-                CropData crop = CurrentCrop;
+                CropData crop = cropDatabase.Get(d.CropId);
                 if (crop.harvestItem != null)
                 {
-                    // Inventory full: leave the crop in the ground instead of losing it.
                     if (!inventory.CanFit(crop.harvestItem, crop.harvestAmount)) return;
                     inventory.TryAdd(crop.harvestItem, crop.harvestAmount);
                 }
@@ -127,25 +185,28 @@ public class FarmPlot : NetworkBehaviour, IInteractable
                 d = new PlotData { State = PlotState.Tilled };
                 break;
             }
+
+            default:
+                return;
         }
 
         data.Value = d;
     }
 
-    // Host only.
     private void OnNewDay(int day)
     {
-        if (data.Value.State != PlotState.Planted || IsReady) return;
-
         PlotData d = data.Value;
-        d.DaysGrown++;
+
+        // Crops only grow if they were watered yesterday.
+        if (d.State == PlotState.Planted && d.Watered && !IsReady(d))
+            d.DaysGrown++;
+
+        // All soil dries out overnight.
+        d.Watered = false;
+
         data.Value = d;
     }
 
-    private static bool IsPlantableSeed(ItemData item) =>
-        item != null && item.type == ItemType.Seed && item.plantsCrop != null;
-
-    // Returns the sender's inventory, or null if they aren't close enough.
     private PlayerInventory GetSenderInventory(ulong senderId)
     {
         if (!NetworkManager.ConnectedClients.TryGetValue(senderId, out var client)) return null;
@@ -157,6 +218,61 @@ public class FarmPlot : NetworkBehaviour, IInteractable
         return client.PlayerObject.GetComponent<PlayerInventory>();
     }
 
+    // ---------- Saving (host only) ----------
+
+    // This plot's permanent ID: its position on the grid.
+    public Vector2Int Cell => Vector2Int.RoundToInt(transform.position);
+
+    // Snapshot this plot for the save file.
+    public PlotSaveData CaptureState()
+    {
+        PlotData d = data.Value;
+        CropData crop = d.State == PlotState.Planted ? cropDatabase.Get(d.CropId) : null;
+
+        return new PlotSaveData
+        {
+            x = Cell.x,
+            y = Cell.y,
+            state = d.State,
+            cropId = crop != null ? crop.id : "",
+            daysGrown = d.DaysGrown,
+            watered = d.Watered
+        };
+    }
+
+    // Put this plot back the way the save file says.
+    public void RestoreState(PlotSaveData s)
+    {
+        if (!IsServer) return;
+
+        PlotData d = new PlotData
+        {
+            State = s.state,
+            DaysGrown = (byte)s.daysGrown,
+            Watered = s.watered
+        };
+
+        if (s.state == PlotState.Planted)
+        {
+            int cropIndex = cropDatabase.IndexOfId(s.cropId);
+            if (cropIndex < 0)
+            {
+                // The save mentions a crop that no longer exists: keep the soil, drop the crop.
+                Debug.LogWarning($"[Save] Unknown crop '{s.cropId}' at {Cell}, leaving the soil tilled");
+                d = new PlotData { State = PlotState.Tilled };
+            }
+            else
+            {
+                d.CropId = (byte)cropIndex;
+            }
+        }
+
+        // Setting the NetworkVariable syncs the loaded state to the client too.
+        data.Value = d;
+    }
+
+    // ---------- Visuals (every machine) ----------
+
     private void OnDataChanged(PlotData oldData, PlotData newData)
     {
         ApplyVisual(newData);
@@ -164,7 +280,8 @@ public class FarmPlot : NetworkBehaviour, IInteractable
 
     private void ApplyVisual(PlotData d)
     {
-        soilRenderer.color = d.State == PlotState.Untilled ? untilledColor : tilledColor;
+        if (d.State == PlotState.Untilled) soilRenderer.color = untilledColor;
+        else soilRenderer.color = d.Watered ? wateredColor : tilledColor;
 
         CropData crop = d.State == PlotState.Planted ? cropDatabase.Get(d.CropId) : null;
         cropRenderer.enabled = crop != null;

@@ -24,6 +24,17 @@ public class GameClock : NetworkBehaviour
 
     public int Day => totalMinutes.Value / MinutesPerDay + 1;
 
+    public int TotalMinutes => totalMinutes.Value;
+
+    // Host only. Used when loading a save. Deliberately does NOT fire NewDayStarted,
+    // because loading a save shouldn't make crops grow.
+    public void SetTotalMinutes(int minutes)
+    {
+        if (!IsServer) return;
+        totalMinutes.Value = minutes;
+        accumulator = 0f;
+    }
+
     public override void OnNetworkSpawn()
     {
         Instance = this;

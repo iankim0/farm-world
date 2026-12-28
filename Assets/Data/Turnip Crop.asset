@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96fdb32198ac34d08acf4287f910a040, type: 3}
   m_Name: Turnip Crop
   m_EditorClassIdentifier: Assembly-CSharp::CropData
+  id: turnip
   displayName: Turnip
   daysToGrow: 3
   harvestItem: {fileID: 11400000, guid: a048234a809914ef5999f775be55bd7d, type: 2}

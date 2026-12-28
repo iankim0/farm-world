@@ -22,6 +22,7 @@ public class PlayerInteractor : NetworkBehaviour
     private IInteractable target;
     private float holdTime;
     private bool waitForRelease;
+    private int lastSlot = -1;
 
     private void Awake()
     {
@@ -51,6 +52,11 @@ public class PlayerInteractor : NetworkBehaviour
         {
             target = newTarget;
             holdTime = 0f;
+        }
+        if (inventory.SelectedSlot != lastSlot)
+        {
+            lastSlot = inventory.SelectedSlot;
+            holdTime = 0f; 
         }
 
         bool canUse = target != null && target.CanInteract(inventory);
@@ -82,10 +88,11 @@ public class PlayerInteractor : NetworkBehaviour
         }
 
         // Holding: fill the bar.
+        float duration = target.GetHoldDuration(inventory);
         holdTime += Time.deltaTime;
-        SetProgressBar(true, holdTime / target.HoldDuration);
+        SetProgressBar(true, holdTime / duration);
 
-        if (holdTime >= target.HoldDuration)
+        if (holdTime >= duration)
         {
             target.RequestInteract(inventory);
             waitForRelease = true;

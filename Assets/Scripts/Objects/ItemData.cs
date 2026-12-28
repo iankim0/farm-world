@@ -7,6 +7,13 @@ public enum ItemType
     Tool
 }
 
+public enum ToolType
+{
+    None,
+    Hoe,
+    WateringCan
+}
+
 [CreateAssetMenu(menuName = "Farm/Item")]
 public class ItemData : ScriptableObject
 {
@@ -20,4 +27,7 @@ public class ItemData : ScriptableObject
 
     [Header("Seeds only")]
     public CropData plantsCrop;
+
+    [Header("Tools only")]
+    public ToolType tool;
 }

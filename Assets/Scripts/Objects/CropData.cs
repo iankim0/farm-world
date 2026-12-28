@@ -3,6 +3,9 @@ using UnityEngine;
 [CreateAssetMenu(menuName = "Farm/Crop Data")]
 public class CropData : ScriptableObject
 {
+    [Tooltip("Permanent ID used in save files. Never change it once saves exist.")]
+    public string id = "";
+
     public string displayName = "Turnip";
     [Min(1)] public int daysToGrow = 3;
 
