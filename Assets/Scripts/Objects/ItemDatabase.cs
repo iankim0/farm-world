@@ -25,4 +25,5 @@ public class ItemDatabase : ScriptableObject
     }
 
     public int IndexOf(ItemData item) => Array.IndexOf(items, item);
+    public int IndexOfId(string id) => Array.FindIndex(items, i => i != null && i.id == id);
 }

@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 82145fed9d4dd4464a76c5ca1d151e8e, type: 3}
   m_Name: Turnip Seeds
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  id: turnip_seeds
   displayName: Turnip Seeds
   type: 0
   maxStack: 99

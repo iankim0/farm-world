@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -34,8 +36,17 @@ public class PlayerInventory : NetworkBehaviour
         public int count;
     }
 
-    [Header("Starting items (temporary until saving exists)")]
+    [Header("Starting items (for players new to this world)")]
     [SerializeField] private StartingStack[] startingItems;
+
+    // The owner's permanent player ID. Set by the host, readable by everyone
+    // (useful later for name tags).
+    private readonly NetworkVariable<FixedString64Bytes> playerId = new();
+
+    public string PlayerId => playerId.Value.ToString();
+
+    // Host only: kept so the inventory can still be stored after the network has shut down.
+    private string hostSidePlayerId;
 
     // Only the host writes the slots.
     private NetworkList<ItemStack> slots;
@@ -69,11 +80,7 @@ public class PlayerInventory : NetworkBehaviour
         slots.OnListChanged += OnSlotsChanged;
         selectedSlot.OnValueChanged += OnSelectedChanged;
 
-        if (IsServer && slots.Count == 0)
-        {
-            for (int i = 0; i < SlotCount; i++) slots.Add(ItemStack.Empty);
-            foreach (StartingStack s in startingItems) if (s.item != null) TryAdd(s.item, s.count);
-        }
+        if (IsServer && slots.Count == 0) SetUpOnHost();
 
         if (IsOwner)
         {
@@ -87,6 +94,95 @@ public class PlayerInventory : NetworkBehaviour
         slots.OnListChanged -= OnSlotsChanged;
         selectedSlot.OnValueChanged -= OnSelectedChanged;
         if (Local == this) Local = null;
+
+        // The player is leaving (or the session is ending): hand their items to the
+        // save manager before this object is destroyed, so they're in the next save.
+        if (!string.IsNullOrEmpty(hostSidePlayerId) && SaveManager.Instance != null)
+            SaveManager.Instance.StorePlayer(hostSidePlayerId, CaptureSlots());
+    }
+
+    // Host only: work out who this is, then restore their saved items or give starting items.
+    private void SetUpOnHost()
+    {
+        for (int i = 0; i < SlotCount; i++) slots.Add(ItemStack.Empty);
+
+        string id = ConnectionHandler.Instance != null ? ConnectionHandler.Instance.GetPlayerId(OwnerClientId) : null;
+        if (string.IsNullOrEmpty(id))
+        {
+            Debug.LogWarning($"[Inventory] No player ID for client {OwnerClientId}. Their inventory won't be saved.");
+            GiveStartingItems();
+            return;
+        }
+
+        hostSidePlayerId = id;
+        playerId.Value = id;
+
+        List<SlotSaveData> saved = SaveManager.Instance != null ? SaveManager.Instance.GetPlayerSlots(id) : null;
+        if (saved != null)
+        {
+            RestoreSlots(saved);
+            Debug.Log($"[Inventory] Restored saved items for player {id}");
+        }
+        else
+        {
+            GiveStartingItems();
+            Debug.Log($"[Inventory] Player {id} is new to this world, gave starting items");
+        }
+    }
+
+    private void GiveStartingItems()
+    {
+        foreach (StartingStack s in startingItems)
+        {
+            if (s.item != null) TryAdd(s.item, s.count);
+        }
+    }
+
+    // ---------- Saving (host only) ----------
+
+    public List<SlotSaveData> CaptureSlots()
+    {
+        var list = new List<SlotSaveData>(slots.Count);
+
+        foreach (ItemStack s in slots)
+        {
+            ItemData item = s.IsEmpty ? null : ItemDatabase.Instance.Get(s.ItemId);
+
+            if (item != null && string.IsNullOrEmpty(item.id))
+                Debug.LogWarning($"[Save] Item '{item.name}' has no Id, so it can't be saved. Set its Id field.");
+
+            bool saveable = item != null && !string.IsNullOrEmpty(item.id);
+            list.Add(new SlotSaveData
+            {
+                itemId = saveable ? item.id : "",
+                count = saveable ? s.Count : 0
+            });
+        }
+
+        return list;
+    }
+
+    private void RestoreSlots(List<SlotSaveData> saved)
+    {
+        for (int i = 0; i < slots.Count; i++)
+        {
+            SlotSaveData s = i < saved.Count ? saved[i] : null;
+            if (s == null || string.IsNullOrEmpty(s.itemId) || s.count <= 0)
+            {
+                slots[i] = ItemStack.Empty;
+                continue;
+            }
+
+            int index = ItemDatabase.Instance.IndexOfId(s.itemId);
+            if (index < 0)
+            {
+                Debug.LogWarning($"[Save] Unknown item '{s.itemId}' in slot {i}, dropping it");
+                slots[i] = ItemStack.Empty;
+                continue;
+            }
+
+            slots[i] = new ItemStack { ItemId = (short)index, Count = (short)s.count };
+        }
     }
 
     private void Update()
@@ -109,7 +205,11 @@ public class PlayerInventory : NetworkBehaviour
         if (!IsServer) return count;
 
         int id = ItemDatabase.Instance.IndexOf(item);
-        if (id < 0) return count;
+        if (id < 0)
+        {
+            Debug.LogWarning($"{item.name} is not in the ItemDatabase, so it can't be added to an inventory.");
+            return count;
+        }
 
         // 1. Top up stacks of the same item.
         for (int i = 0; i < slots.Count && count > 0; i++)

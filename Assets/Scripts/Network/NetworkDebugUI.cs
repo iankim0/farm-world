@@ -12,12 +12,23 @@ public class NetworkDebugUI : MonoBehaviour
         // Check before BeginArea so a layout block is never left open.
         if (nm == null) return;
 
-        GUILayout.BeginArea(new Rect(10, 10, 200, 220));
+        GUILayout.BeginArea(new Rect(10, 10, 260, 260));
+
+        DrawIdentity();
 
         if (!nm.IsClient && !nm.IsServer)
         {
-            if (GUILayout.Button("Host")) nm.StartHost();
-            if (GUILayout.Button("Join")) nm.StartClient();
+            var connection = ConnectionHandler.Instance;
+            bool ready = PlayerIdentity.CurrentStatus == PlayerIdentity.Status.SignedIn && connection != null;
+
+            // Host and Join only work once we know who we are.
+            GUI.enabled = ready;
+            if (GUILayout.Button("Host")) connection.StartHost();
+            if (GUILayout.Button("Join")) connection.StartClient();
+            GUI.enabled = true;
+
+            if (connection == null)
+                GUILayout.Label("Add ConnectionHandler to the NetworkManager");
 
             if (GUILayout.Button("Delete save"))
             {
@@ -47,9 +58,29 @@ public class NetworkDebugUI : MonoBehaviour
         GUILayout.EndArea();
     }
 
+    private static void DrawIdentity()
+    {
+        switch (PlayerIdentity.CurrentStatus)
+        {
+            case PlayerIdentity.Status.SignedIn:
+                GUILayout.Label($"Player: {Shorten(PlayerIdentity.PlayerId)} ({PlayerIdentity.Profile})");
+                break;
+            case PlayerIdentity.Status.Failed:
+                GUILayout.Label($"Sign in failed: {PlayerIdentity.Error}");
+                break;
+            case PlayerIdentity.Status.NotStarted:
+                GUILayout.Label("Add PlayerIdentity to the scene");
+                break;
+            default:
+                GUILayout.Label("Signing in...");
+                break;
+        }
+    }
+
+    private static string Shorten(string id) => id != null && id.Length > 8 ? id.Substring(0, 8) + "…" : id;
+
     private static void SaveNow()
     {
-        var saveManager = FindAnyObjectByType<SaveManager>();
-        if (saveManager != null) saveManager.Save();
+        if (SaveManager.Instance != null) SaveManager.Instance.Save();
     }
 }

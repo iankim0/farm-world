@@ -8,6 +8,7 @@ public class WorldSaveData
     public int version = 1;
     public int worldMinutes;
     public List<PlotSaveData> plots = new();
+    public List<PlayerSaveData> players = new();
 }
 
 [Serializable]
@@ -19,4 +20,19 @@ public class PlotSaveData
     public string cropId;
     public int daysGrown;
     public bool watered;
+}
+
+[Serializable]
+public class PlayerSaveData
+{
+    public string playerId;
+    public List<SlotSaveData> slots = new();
+}
+
+// One inventory slot. An empty itemId means the slot is empty.
+[Serializable]
+public class SlotSaveData
+{
+    public string itemId;
+    public int count;
 }
