@@ -4,6 +4,8 @@ using UnityEngine;
 
 public class NetworkDebugUI : MonoBehaviour
 {
+    private string joinCodeInput = "";
+
     private void OnGUI()
     {
         var nm = NetworkManager.Singleton;
@@ -12,20 +14,39 @@ public class NetworkDebugUI : MonoBehaviour
         // Check before BeginArea so a layout block is never left open.
         if (nm == null) return;
 
-        GUILayout.BeginArea(new Rect(10, 10, 260, 260));
+        GUILayout.BeginArea(new Rect(10, 10, 280, 360));
 
         DrawIdentity();
 
         if (!nm.IsClient && !nm.IsServer)
         {
             var connection = ConnectionHandler.Instance;
-            bool ready = PlayerIdentity.CurrentStatus == PlayerIdentity.Status.SignedIn && connection != null;
+            bool ready = PlayerIdentity.CurrentStatus == PlayerIdentity.Status.SignedIn
+                         && connection != null && !connection.IsBusy;
 
-            // Host and Join only work once we know who we are.
+            // Buttons only work once we know who we are, and not while talking to Relay.
             GUI.enabled = ready;
-            if (GUILayout.Button("Host")) connection.StartHost();
-            if (GUILayout.Button("Join")) connection.StartClient();
+
+            GUILayout.Label("Online (Relay)");
+            if (GUILayout.Button("Host online")) _ = connection.StartHostWithRelay();
+
+            GUILayout.BeginHorizontal();
+            joinCodeInput = GUILayout.TextField(joinCodeInput, 12, GUILayout.Width(120));
+            if (GUILayout.Button("Join with code")) _ = connection.StartClientWithRelay(joinCodeInput);
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label("This computer only");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Host local")) connection.StartHost();
+            if (GUILayout.Button("Join local")) connection.StartClient();
+            GUILayout.EndHorizontal();
+
             GUI.enabled = true;
+
+            if (connection != null && connection.IsBusy)
+                GUILayout.Label("Contacting Relay...");
+            if (connection != null && !string.IsNullOrEmpty(connection.LastError))
+                GUILayout.Label(connection.LastError);
 
             if (connection == null)
                 GUILayout.Label("Add ConnectionHandler to the NetworkManager");
@@ -40,6 +61,15 @@ public class NetworkDebugUI : MonoBehaviour
         {
             GUILayout.Label(nm.IsHost ? "Mode: Host" : "Mode: Client");
             GUILayout.Label($"My client ID: {nm.LocalClientId}");
+
+            string code = ConnectionHandler.Instance != null ? ConnectionHandler.Instance.JoinCode : null;
+            if (nm.IsHost && !string.IsNullOrEmpty(code))
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"Join code: {code}");
+                if (GUILayout.Button("Copy", GUILayout.Width(60))) GUIUtility.systemCopyBuffer = code;
+                GUILayout.EndHorizontal();
+            }
 
             if (GUILayout.Button("Disconnect"))
             {
